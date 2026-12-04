@@ -198,6 +198,26 @@ Please, scroll to the right for more details.
     <td>Similar to Shapely value, but instead of considering all feature permutations it considers only #samples random permutations.</td>
   </tr>
   <tr>
+    <td><strong>KernelSHAP / BaselineKernelShap</strong></td>
+    <td>Perturbation </td>
+    <td>Any traditional or neural network model.</td>
+    <td>O(#examples * #features * #samples)</td>
+    <td>Forward</td>
+     <td>#examples * #samples</td>
+    <td>Yes (Single Baseline Per Input Example)</td>
+    <td>Uses the LIME framework with the Shapley kernel to estimate Baseline Shapley values. Missing features are replaced by the provided baseline values.</td>
+  </tr>
+  <tr>
+    <td><strong>RandomBaselineKernelShap</strong></td>
+    <td>Perturbation </td>
+    <td>Any traditional or neural network model.</td>
+    <td>O(#examples * #features * #samples * #baseline_samples)</td>
+    <td>Forward</td>
+     <td>#examples * #samples * #baseline_samples</td>
+    <td>Yes (Multiple Baselines Per Input Example)</td>
+    <td>Uses the same KernelSHAP surrogate as BaselineKernelShap, but averages each sampled coalition output over a baseline distribution before fitting the surrogate model.</td>
+  </tr>
+  <tr>
     <td><strong>NoiseTunnel</strong></td>
     <td> -  </td>
     <td>This can be used in combination with any above mentioned attribution algorithms</td>
@@ -207,7 +227,16 @@ Please, scroll to the right for more details.
     <td>Depends on the choice of above mentioned attribution algorithm. </td>
     <td>Depends on the choice of above mentioned attribution algorithm. | Adds gaussian noise to each input example #samples times, calls any above mentioned attribution algorithm for all #samples per example and aggregates / smoothens them based on different techniques for each input example. Supported smoothing techniques include: smoothgrad, vargrad, smoothgrad_sq.</td>
   </tr>
-
+  <tr>
+    <td><strong>ReX</strong></td>
+    <td> Perturbation </td>
+    <td>Any function returning a single value</td>
+    <td> O(#partitions ^ #max_depth)  - user defined values </td>
+    <td> Any function returning a single value </td>
+     <td>O( #iterations (#partitions ^ #max_depth))</td>
+    <td>Yes (strong assumption regarding neutral baseline) </td>
+    <td>Perturbation based approach based on a recursive search over the input. By recursively occluding partitions of an input, ReX searches for partitions who's values have predictive value wrt. the output. </td>
+  </tr>
 </table>
 
 **^ Including Layer Variant**

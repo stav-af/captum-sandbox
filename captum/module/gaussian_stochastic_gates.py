@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 # pyre-strict
 import math
 from typing import Any, Optional
@@ -85,7 +90,7 @@ class GaussianStochasticGates(StochasticGatesBase):
 
         mu = torch.empty(n_gates)
         nn.init.normal_(mu, mean=0.5, std=0.01)
-        self.mu = nn.Parameter(mu)
+        self.mu: nn.Parameter = nn.Parameter(mu)
 
         assert 0 < std, f"the standard deviation should be positive, received {std}"  # type: ignore  # noqa: E501 line too long
         self.std = std

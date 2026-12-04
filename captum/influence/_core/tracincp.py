@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# This source code is licensed under the BSD-style license found in the
+# LICENSE file in the root directory of this source tree.
+
 # pyre-strict
 
 import glob
@@ -39,7 +44,6 @@ from captum.log import log_usage
 from torch import Tensor
 from torch.nn import Module
 from torch.utils.data import DataLoader, Dataset
-
 
 r"""
 
@@ -82,7 +86,7 @@ class TracInCPBase(DataInfluence):
     def __init__(
         self,
         model: Module,
-        train_dataset: Union[Dataset, DataLoader],
+        train_dataset: Union[Dataset[Any], DataLoader[Any]],
         checkpoints: Union[str, List[str], Iterator[str]],
         checkpoints_load_func: Callable[
             [Module, str], float
@@ -162,8 +166,9 @@ class TracInCPBase(DataInfluence):
         self.checkpoints_load_func = checkpoints_load_func
         self.loss_fn = loss_fn
         # If test_loss_fn not provided, it's assumed to be same as loss_fn
-        # pyre-fixme[4]: Attribute must be annotated.
-        self.test_loss_fn = loss_fn if test_loss_fn is None else test_loss_fn
+        self.test_loss_fn: Module | Callable[..., Any] | None = (
+            loss_fn if test_loss_fn is None else test_loss_fn
+        )
         self.batch_size = batch_size
 
         if not isinstance(train_dataset, DataLoader):
@@ -171,8 +176,9 @@ class TracInCPBase(DataInfluence):
                 "since the `train_dataset` argument was a `Dataset`, "
                 "`batch_size` must be an int."
             )
-            # pyre-fixme[4]: Attribute must be annotated.
-            self.train_dataloader = DataLoader(train_dataset, batch_size, shuffle=False)
+            self.train_dataloader: DataLoader[Any] = DataLoader(
+                train_dataset, batch_size, shuffle=False
+            )
         else:
             self.train_dataloader = train_dataset
 
@@ -213,7 +219,7 @@ class TracInCPBase(DataInfluence):
     @abstractmethod
     def self_influence(
         self,
-        inputs: Optional[Union[Tuple[Any, ...], DataLoader]] = None,
+        inputs: Optional[Union[Tuple[Any, ...], DataLoader[Any]]] = None,
         show_progress: bool = False,
     ) -> Tensor:
         """
@@ -273,7 +279,7 @@ class TracInCPBase(DataInfluence):
     @abstractmethod
     def _get_k_most_influential(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         k: int = 5,
         proponents: bool = True,
         show_progress: bool = False,
@@ -324,7 +330,7 @@ class TracInCPBase(DataInfluence):
     @abstractmethod
     def _influence(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         show_progress: bool = False,
     ) -> Tensor:
         r"""
@@ -359,7 +365,7 @@ class TracInCPBase(DataInfluence):
     @abstractmethod
     def influence(  # type: ignore[override]
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         k: Optional[int] = None,
         proponents: bool = True,
         unpack_inputs: bool = True,
@@ -400,6 +406,11 @@ class TracInCPBase(DataInfluence):
             proponents (bool, optional): Whether seeking proponents (`proponents=True`)
                     or opponents (`proponents=False`), if running in k-most influential
                     mode.
+                    Default: True
+            unpack_inputs (bool, optional): If True and `inputs` is a tuple or list,
+                    the elements are unpacked as separate positional arguments to the
+                    model. If False, `inputs` is wrapped in a tuple and passed as a
+                    single argument.
                     Default: True
             show_progress (bool, optional): For all modes, computation of results
                     requires "training dataset computations": computations for each
@@ -453,7 +464,7 @@ class TracInCP(TracInCPBase):
     def __init__(
         self,
         model: Module,
-        train_dataset: Union[Dataset, DataLoader],
+        train_dataset: Union[Dataset[Any], DataLoader[Any]],
         checkpoints: Union[str, List[str], Iterator[str]],
         checkpoints_load_func: Callable[
             [Module, str], float
@@ -561,7 +572,7 @@ class TracInCP(TracInCPBase):
                     inefficient. We offer an implementation of batch-wise gradient
                     computations w.r.t. to model parameters which is computationally
                     more efficient. This implementation can be enabled by setting the
-                    `sample_wise_grad_per_batch` argument to `True`, and should be
+                    `sample_wise_grads_per_batch` argument to `True`, and should be
                     enabled if and only if the `loss_fn` argument is a "reduction" loss
                     function. For example, `nn.BCELoss(reduction="sum")` would be a
                     valid `loss_fn` if this implementation is enabled (see
@@ -612,7 +623,7 @@ class TracInCP(TracInCPBase):
     @log_usage(part_of_slo=True)
     def influence(  # type: ignore[override]
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         k: Optional[int] = None,
         proponents: bool = True,
         show_progress: bool = False,
@@ -747,7 +758,7 @@ class TracInCP(TracInCPBase):
 
     def _sum_jacobians(
         self,
-        inputs: DataLoader,
+        inputs: DataLoader[Any],
         # pyre-fixme[24]: Generic type `Callable` expects 2 type parameters.
         loss_fn: Optional[Union[Module, Callable]] = None,
         reduction_type: Optional[str] = None,
@@ -789,7 +800,7 @@ class TracInCP(TracInCPBase):
 
     def _concat_jacobians(
         self,
-        inputs: DataLoader,
+        inputs: DataLoader[Any],
         # pyre-fixme[24]: Generic type `Callable` expects 2 type parameters.
         loss_fn: Optional[Union[Module, Callable]] = None,
         reduction_type: Optional[str] = None,
@@ -812,7 +823,7 @@ class TracInCP(TracInCPBase):
     @log_usage(part_of_slo=True)
     def compute_intermediate_quantities(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         aggregate: bool = False,
     ) -> Tensor:
         """
@@ -868,7 +879,7 @@ class TracInCP(TracInCPBase):
                     the variable d in the top of page 15 of the TracIn paper:
                     https://arxiv.org/pdf/2002.08484.pdf.
         """
-        f_inputs: DataLoader = _format_inputs_dataset(inputs)
+        f_inputs: DataLoader[Any] = _format_inputs_dataset(inputs)
 
         def get_checkpoint_contribution(checkpoint: str) -> Tensor:
             assert (
@@ -956,7 +967,7 @@ class TracInCP(TracInCPBase):
 
     def _get_checkpoint_jacobians(
         self,
-        inputs_dataset: DataLoader,
+        inputs_dataset: DataLoader[Any],
         aggregate: bool,
         # pyre-fixme[24]: Generic type `Callable` expects 2 type parameters.
         loss_fn: Optional[Union[Module, Callable]] = None,
@@ -983,7 +994,7 @@ class TracInCP(TracInCPBase):
 
     def _influence(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         show_progress: bool = False,
         aggregate: bool = False,
     ) -> Tensor:
@@ -1062,7 +1073,7 @@ class TracInCP(TracInCPBase):
 
     def _get_k_most_influential(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         k: int = 5,
         proponents: bool = True,
         show_progress: bool = False,
@@ -1152,7 +1163,7 @@ class TracInCP(TracInCPBase):
 
     def _self_influence_by_checkpoints(
         self,
-        inputs: Union[Tuple[Any, ...], DataLoader],
+        inputs: Union[Tuple[Any, ...], DataLoader[Any]],
         show_progress: bool = False,
     ) -> Tensor:
         """
@@ -1249,7 +1260,7 @@ class TracInCP(TracInCPBase):
             # the same)
             checkpoint_contribution = []
 
-            _inputs: Union[DataLoader, Iterable[Tuple[Tensor, ...]]] = inputs
+            _inputs: Union[DataLoader[Any], Iterable[Tuple[Tensor, ...]]] = inputs
             # If `show_progress` is true, create an inner progress bar that keeps track
             # of how many batches have been processed for the current checkpoint
             if show_progress:
@@ -1327,7 +1338,7 @@ class TracInCP(TracInCPBase):
     @log_usage(part_of_slo=True)
     def self_influence(
         self,
-        inputs: Optional[Union[Tuple[Any, ...], DataLoader]] = None,
+        inputs: Optional[Union[Tuple[Any, ...], DataLoader[Any]]] = None,
         show_progress: bool = False,
         outer_loop_by_checkpoints: bool = False,
     ) -> Tensor:
